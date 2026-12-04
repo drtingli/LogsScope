@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,6 +56,22 @@ class MiscTests(unittest.TestCase):
             s2 = Settings(Path(d))
             self.assertEqual(s2["recent_files"], ["a", "b"])
             self.assertTrue(len(s2.highlight_rules()) >= 1)
+
+    def test_recent_directories_are_newest_first_unique_and_limited(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            settings = Settings(root / "settings")
+            paths = [root / f"folder-{i}" / "sample.log" for i in range(12)]
+            for path in paths:
+                settings.add_recent(str(path))
+            settings.add_recent(str(root / "folder-11" / "other.log"))
+
+            directories = settings.recent_directories()
+
+            self.assertEqual(len(directories), 9)
+            self.assertEqual(Path(directories[0]), root / "folder-11")
+            self.assertEqual(Path(directories[1]), root / "folder-10")
+            self.assertEqual(len({os.path.normcase(p) for p in directories}), 9)
 
     def test_listview(self):
         v = ListView(np.array([3, 5, 9, 12]))

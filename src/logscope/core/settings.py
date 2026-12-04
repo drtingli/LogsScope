@@ -118,6 +118,23 @@ class Settings:
         rec = [p for p in self.data["recent_files"] if p != path]
         self["recent_files"] = ([path] + rec)[:limit]
 
+    def recent_directories(self, limit: int = 10) -> list[str]:
+        """Parent folders of recent files, newest first and de-duplicated."""
+        folders: list[str] = []
+        seen: set[str] = set()
+        for path in self.data["recent_files"]:
+            if not isinstance(path, str) or not path:
+                continue
+            folder = os.path.dirname(os.path.abspath(path))
+            key = os.path.normcase(os.path.normpath(folder))
+            if key in seen:
+                continue
+            seen.add(key)
+            folders.append(folder)
+            if len(folders) >= limit:
+                break
+        return folders
+
     # ------------------------------------------------------------------ theme
     def theme(self) -> dict:
         return sanitize_theme(self.data["theme"])

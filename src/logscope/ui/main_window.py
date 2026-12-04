@@ -596,10 +596,25 @@ class MainWindow(QMainWindow):
         if t is not None:
             fn(t)
 
+    def _create_open_dialog(self) -> QFileDialog:
+        tab = self.current_tab()
+        recent_dirs = self.settings.recent_directories()
+        start_dir = os.path.dirname(tab.path) if tab is not None else ""
+        if not start_dir or not os.path.isdir(start_dir):
+            start_dir = recent_dirs[0] if recent_dirs else os.path.expanduser("~")
+        dialog = QFileDialog(self._dialog_parent(), "Open log file(s) - each opens in its own tab")
+        dialog.setOption(QFileDialog.Option.DontUseNativeDialog, True)
+        dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
+        dialog.setNameFilter("All files (*)")
+        dialog.setDirectory(start_dir)
+        dialog.setHistory(recent_dirs)
+        return dialog
+
     def open_dialog(self) -> None:
-        files, _ = QFileDialog.getOpenFileNames(self, "Open log file(s) - each opens in its own tab", "",
-                                                "All files (*)")
-        for f in files:
+        dialog = self._create_open_dialog()
+        if dialog.exec() != QFileDialog.DialogCode.Accepted:
+            return
+        for f in dialog.selectedFiles():
             self.open_file(f)
 
     def open_file(self, path: str, state: dict | None = None, remember: bool = True) -> LogTab | None:

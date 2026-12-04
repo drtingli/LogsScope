@@ -218,6 +218,47 @@ class DetachedLayout(unittest.TestCase):
                 window.deleteLater()
                 self.app.processEvents()
 
+    def test_open_dialog_starts_at_active_file_and_sets_recent_folders(self):
+        import tempfile
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from PySide6.QtWidgets import QFileDialog
+
+        from logscope.core.columnizers import ColumnizerRegistry
+        from logscope.core.settings import Settings
+        from logscope.ui.main_window import MainWindow
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            active_dir = root / "active"
+            recent_dirs = [root / f"recent-{i}" for i in range(11)]
+            active_dir.mkdir()
+            for path in recent_dirs:
+                path.mkdir()
+            settings = Settings(root / "settings")
+            for path in recent_dirs:
+                settings.add_recent(str(path / "sample.log"))
+            window = MainWindow(settings, ColumnizerRegistry())
+            dialog = None
+            try:
+                with patch.object(window, "current_tab",
+                                  return_value=SimpleNamespace(path=str(active_dir / "current.log"))):
+                    dialog = window._create_open_dialog()
+                self.assertTrue(dialog.testOption(QFileDialog.Option.DontUseNativeDialog))
+                self.assertEqual(dialog.fileMode(), QFileDialog.FileMode.ExistingFiles)
+                self.assertEqual(Path(dialog.directory().absolutePath()), active_dir)
+                history = [Path(path) for path in dialog.history()]
+                self.assertEqual(history[:10], list(reversed(recent_dirs))[:10])
+                self.assertIn(active_dir, history)
+            finally:
+                if dialog is not None:
+                    dialog.close()
+                    dialog.deleteLater()
+                window.close()
+                window.deleteLater()
+                self.app.processEvents()
+
     def test_detach_shows_log_and_reattach_preserves_it(self):
         import tempfile
         from unittest.mock import patch
