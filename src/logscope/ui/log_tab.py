@@ -44,8 +44,8 @@ SAMPLE_LINES = 200
 FILTER_TAB, RESULTS_TAB = 0, 1
 
 
-def make_table(model: LogTableModel, font: QFont) -> LogTableView:
-    return LogTableView(model, font)
+def make_table(model: LogTableModel, font: QFont, settings) -> LogTableView:
+    return LogTableView(model, font, settings=settings)
 
 
 class PanelFit:
@@ -195,7 +195,7 @@ class LogTab(QWidget):
         self.model = LogTableModel(reader, self.view, registry.default, highlight,
                                    self.bookmarks, initial_rows=0)
         self.columnizer = registry.default
-        self.table = make_table(self.model, font)
+        self.table = make_table(self.model, font, settings)
         self.table.verticalScrollBar().actionTriggered.connect(self._on_user_scroll)
 
         # --- find bar --------------------------------------------------------
@@ -224,13 +224,13 @@ class LogTab(QWidget):
         # --- bottom panel: Filter | Search results ----------------------------
         self.fview = ListView()
         self.fmodel = LogTableModel(reader, self.fview, registry.default, highlight, self.bookmarks)
-        self.ftable = make_table(self.fmodel, font)
+        self.ftable = make_table(self.fmodel, font, settings)
         self.ftable.doubleClicked.connect(lambda ix: self._jump_from(self.fview, ix))
         self.ftable.activated.connect(lambda ix: self._jump_from(self.fview, ix))
 
         self.sview = ListView()
         self.smodel = LogTableModel(reader, self.sview, registry.default, highlight, self.bookmarks)
-        self.stable = make_table(self.smodel, font)
+        self.stable = make_table(self.smodel, font, settings)
         self.stable.doubleClicked.connect(lambda ix: self._jump_from(self.sview, ix))
         self.stable.activated.connect(lambda ix: self._jump_from(self.sview, ix))
 

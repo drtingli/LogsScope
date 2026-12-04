@@ -177,6 +177,19 @@ class LogTableModel(QAbstractTableModel):
     def line_text(self, row: int) -> str:
         return self._info(self.view.line_number(row))[0]
 
+    def copy_line_style(self, row: int) -> tuple[str, str, str, list[tuple[int, int, str, str]]]:
+        """Raw line plus the whole-line and inline styles used by this panel."""
+        ln = self.view.line_number(row)
+        text, _cells, rule = self._info(ln)
+        style = self.row_style(ln) if self.row_style is not None else None
+        if rule is not None:
+            fg, bg = rule.fg, rule.bg
+        elif style is not None:
+            fg, bg = style[0], style[1]
+        else:
+            fg, bg = "", ""
+        return text, fg, bg, self.highlight.spans(text)
+
     # ------------------------------------------------------- change notifiers
     def lines_changed(self, first_line: int, total: int) -> None:
         """Reader reported: lines >= first_line are new/changed; total lines now."""

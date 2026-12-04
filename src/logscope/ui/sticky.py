@@ -35,7 +35,7 @@ class StickyBox(QWidget):
         self._main_vbar = False
         self._dirty = False
 
-        self.strip = LogTableView(self.pmodel, font)
+        self.strip = LogTableView(self.pmodel, font, settings=tab.settings)
         self.strip.configure(False, False)
         self.strip.hscroll_target = table.horizontalScrollBar()      # Shift + wheel on the strip moves the table
         self.strip.horizontalHeader().hide()

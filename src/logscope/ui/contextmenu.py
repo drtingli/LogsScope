@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QInputDialog, QMenu
 
 from ..core import ctxmenu
 from ..core.bookmarks import Bookmark
+from .clipboard import rows_text
 from .models import FULL_ROLE, GUTTER
 
 MAX_COPY_LINES = 100_000
@@ -106,10 +107,10 @@ def _run_builtin(tab, iid: str, c: SimpleNamespace) -> None:
         _clip(c.field, f"Copied {len(c.field):,} characters to the clipboard", tab)
     elif iid == "copy_numbered":
         rows = [f"{int(ln) + 1}\t{txt}" for ln, txt in zip(lines[:MAX_COPY_LINES], _texts(tab, lines, MAX_COPY_LINES))]
-        _clip("\n".join(rows), f"Copied {len(rows):,} line(s) with line numbers to the clipboard", tab)
+        _clip(rows_text(rows), f"Copied {len(rows):,} line(s) with line numbers to the clipboard", tab)
     elif iid == "copy_location":
         rows = [f"{tab.path}:{int(ln) + 1}" for ln in lines[:1000]]
-        _clip("\n".join(rows), f"Copied {len(rows):,} location(s) to the clipboard", tab)
+        _clip(rows_text(rows), f"Copied {len(rows):,} location(s) to the clipboard", tab)
     elif iid == "find_text":
         finder = getattr(c.table, "panel_finder", None)
         if finder is not None:

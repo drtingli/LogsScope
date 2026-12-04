@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.widths import fit_to_width, merge_max
+from .clipboard import make_mime_data
 from .look import GridDelegate, style_table
 from .models import COL_LINE, COL_MARK, COL_PIN, FULL_ROLE, GUTTER, SPANS_ROLE
 
@@ -144,10 +145,11 @@ class LogTableView(QTableView):
     copied = Signal(str)
     mark_double_clicked = Signal(int)          # row whose bookmark-marker cell was double-clicked
 
-    def __init__(self, model, font: QFont, parent=None) -> None:
+    def __init__(self, model, font: QFont, parent=None, settings=None) -> None:
         super().__init__(parent)
         self.setModel(model)
         self.setFont(font)
+        self.settings = settings
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked)
@@ -417,5 +419,10 @@ class LogTableView(QTableView):
         model = self.model()
         if not rows or not hasattr(model, "line_text"):
             return
-        QGuiApplication.clipboard().setText("\n".join(model.line_text(r) for r in rows))
+        if hasattr(model, "copy_line_style"):
+            styled_rows = [model.copy_line_style(row) for row in rows]
+        else:
+            styled_rows = [(model.line_text(row), "", "", []) for row in rows]
+        with_styles = bool(self.settings and self.settings["copy_selected_with_styles"])
+        QGuiApplication.clipboard().setMimeData(make_mime_data(self, styled_rows, with_styles))
         self.copied.emit(f"Copied {len(rows):,} line(s) to the clipboard")

@@ -29,6 +29,7 @@ DEFAULTS = {
     "trigger_burst_limit": 25,   # max programs started per batch of new lines (safety net)
     "autofit_columns": True,     # column widths follow the longest text
     "wrap_text": False,          # wrap every field to the window width
+    "copy_selected_with_styles": False,  # copy selected rows as HTML plus plain text
     "timestamp_format": "",      # "" = auto-detect, "builtin:<name>" or a strptime format
     "tab_colors": {},            # {file path: "#rrggbb"} remembered between sessions
     "layout": "tabs",            # tabs | columns | rows | grid | custom (areas arranged by hand)

@@ -193,6 +193,26 @@ class DetachedLayout(unittest.TestCase):
                 window.deleteLater()
                 self.app.processEvents()
 
+    def test_copy_style_option_persists(self):
+        import tempfile
+
+        from logscope.core.columnizers import ColumnizerRegistry
+        from logscope.core.settings import Settings
+        from logscope.ui.main_window import MainWindow
+
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "settings"
+            window = MainWindow(Settings(config), ColumnizerRegistry())
+            try:
+                self.assertFalse(window.copy_styles_act.isChecked())
+                window.copy_styles_act.trigger()
+                self.assertTrue(window.copy_styles_act.isChecked())
+                self.assertTrue(Settings(config)["copy_selected_with_styles"])
+            finally:
+                window.close()
+                window.deleteLater()
+                self.app.processEvents()
+
     def test_detach_shows_log_and_reattach_preserves_it(self):
         import tempfile
         from unittest.mock import patch
