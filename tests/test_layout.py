@@ -205,9 +205,14 @@ class DetachedLayout(unittest.TestCase):
             window = MainWindow(Settings(config), ColumnizerRegistry())
             try:
                 self.assertFalse(window.copy_styles_act.isChecked())
+                self.assertFalse(window.copy_bookmarks_act.isChecked())
                 window.copy_styles_act.trigger()
+                window.copy_bookmarks_act.trigger()
                 self.assertTrue(window.copy_styles_act.isChecked())
-                self.assertTrue(Settings(config)["copy_selected_with_styles"])
+                self.assertTrue(window.copy_bookmarks_act.isChecked())
+                restored = Settings(config)
+                self.assertTrue(restored["copy_selected_with_styles"])
+                self.assertTrue(restored["copy_selected_with_bookmarks"])
             finally:
                 window.close()
                 window.deleteLater()

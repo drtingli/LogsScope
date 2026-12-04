@@ -263,6 +263,14 @@ class MainWindow(QMainWindow):
         self.copy_styles_act.setChecked(bool(self.settings["copy_selected_with_styles"]))
         self.copy_styles_act.setToolTip(
             "Also place HTML on the clipboard so compatible apps retain the log font, colours and highlights")
+        self.copy_bookmarks_act = self._act(
+            o, "Copy selected lines with &bookmark indicators",
+            lambda on: self.settings.__setitem__("copy_selected_with_bookmarks", bool(on)),
+            checkable=True,
+        )
+        self.copy_bookmarks_act.setChecked(bool(self.settings["copy_selected_with_bookmarks"]))
+        self.copy_bookmarks_act.setToolTip(
+            "Add a separate bookmark column before the log message; unbookmarked rows keep the column empty")
         self._act(o, "&Highlight rules…", self._edit_highlight)
         self.group_menu = o.addMenu("Highlight &group")
         self.group_menu.aboutToShow.connect(self._rebuild_group_menu)

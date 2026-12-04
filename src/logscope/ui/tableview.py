@@ -423,6 +423,13 @@ class LogTableView(QTableView):
             styled_rows = [model.copy_line_style(row) for row in rows]
         else:
             styled_rows = [(model.line_text(row), "", "", []) for row in rows]
+        with_bookmarks = bool(self.settings and self.settings["copy_selected_with_bookmarks"])
+        if with_bookmarks and hasattr(model, "copy_bookmark"):
+            styled_rows = [(model.copy_bookmark(row), *style) for row, style in zip(rows, styled_rows)]
+        else:
+            styled_rows = [("", *style) for style in styled_rows]
         with_styles = bool(self.settings and self.settings["copy_selected_with_styles"])
-        QGuiApplication.clipboard().setMimeData(make_mime_data(self, styled_rows, with_styles))
+        QGuiApplication.clipboard().setMimeData(
+            make_mime_data(self, styled_rows, with_styles, with_bookmarks)
+        )
         self.copied.emit(f"Copied {len(rows):,} line(s) to the clipboard")

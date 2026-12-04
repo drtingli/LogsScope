@@ -190,6 +190,11 @@ class LogTableModel(QAbstractTableModel):
             fg, bg = "", ""
         return text, fg, bg, self.highlight.spans(text)
 
+    def copy_bookmark(self, row: int) -> str:
+        """Bookmark marker for a copied row, or an empty first-column value."""
+        bookmark = self.bookmarks.get(self.view.line_number(row))
+        return "" if bookmark is None else (bookmark.marker or self.marker)
+
     # ------------------------------------------------------- change notifiers
     def lines_changed(self, first_line: int, total: int) -> None:
         """Reader reported: lines >= first_line are new/changed; total lines now."""

@@ -49,31 +49,53 @@ def _spanned_html(text: str, spans: list[tuple[int, int, str, str]]) -> str:
     return "".join(parts)
 
 
-def rows_html(table: QTableView, styled_rows: list[tuple[str, str, str, list[tuple[int, int, str, str]]]]) -> str:
+def rows_html(
+    table: QTableView,
+    styled_rows: list[tuple[str, str, str, str, list[tuple[int, int, str, str]]]],
+    with_bookmarks: bool = False,
+) -> str:
     """Render copied rows as an HTML fragment with the table's current font and row colours."""
     palette = table.palette()
     default_fg = _css_colour(palette.color(QPalette.ColorRole.Text))
     default_bg = _css_colour(palette.color(QPalette.ColorRole.Base))
     font_style = _font_css(table.font())
-    blocks = []
-    for text, fg, bg, spans in styled_rows:
-        style = (
+    rows = []
+    for bookmark, text, fg, bg, spans in styled_rows:
+        message_style = (
             f"{font_style};color:{_css_colour(fg, default_fg)};"
             f"background-color:{_css_colour(bg, default_bg)};"
             "white-space:pre;margin:0"
         )
-        blocks.append(f'<div style="{style}">{_spanned_html(text, spans)}</div>')
-    return "".join(blocks)
+        message = _spanned_html(text, spans)
+        if with_bookmarks:
+            bookmark_style = (
+                f"{font_style};color:{default_fg};background-color:{default_bg};"
+                "white-space:pre;text-align:center;vertical-align:top;padding-right:0.5em"
+            )
+            rows.append(
+                f'<tr><td style="{bookmark_style}">{html.escape(bookmark)}</td>'
+                f'<td style="{message_style}">{message}</td></tr>'
+            )
+        else:
+            rows.append(f'<div style="{message_style}">{message}</div>')
+    if with_bookmarks:
+        return f'<table style="border-collapse:collapse;table-layout:auto">{"".join(rows)}</table>'
+    return "".join(rows)
 
 
 def make_mime_data(
     table: QTableView,
-    styled_rows: list[tuple[str, str, str, list[tuple[int, int, str, str]]]],
+    styled_rows: list[tuple[str, str, str, str, list[tuple[int, int, str, str]]]],
     with_styles: bool,
+    with_bookmarks: bool = False,
 ) -> QMimeData:
     """Build the multi-format clipboard payload for logical log rows."""
     data = QMimeData()
-    data.setText(rows_text(text for text, _fg, _bg, _spans in styled_rows))
+    if with_bookmarks:
+        text_rows = (f"{bookmark}\t{text}" for bookmark, text, _fg, _bg, _spans in styled_rows)
+    else:
+        text_rows = (text for _bookmark, text, _fg, _bg, _spans in styled_rows)
+    data.setText(rows_text(text_rows))
     if with_styles:
-        data.setHtml(rows_html(table, styled_rows))
+        data.setHtml(rows_html(table, styled_rows, with_bookmarks))
     return data
