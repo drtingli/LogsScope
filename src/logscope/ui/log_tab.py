@@ -31,6 +31,7 @@ from ..core.timesync import is_time_only, nearest_line, time_near
 from ..core.views import FullView, ListView
 from ..core.widths import measure_columns
 from .dialogs import ActionDialog
+from .columnhighlightdialog import ColumnHighlightDialog
 from .findbar import MainFinder, PanelFindBar, RowsBackend
 from .look import area_font
 from .models import GUTTER, LogTableModel
@@ -125,6 +126,7 @@ class LogTab(QWidget):
     columnizer_changed = Signal()               # another columnizer is in use (chosen, detected or redefined)
     activity = Signal()                         # new lines arrived after the initial load (drives the tab LED)
     request = Signal(str, dict)                 # context-menu items the main window carries out (time_diff ...)
+    navigation_changed = Signal(bool, bool)      # can go back / forward in selected-line history
 
     def __init__(self, path: str, settings, registry, highlight, *, title: str | None = None,
                  origin: np.ndarray | None = None, source=None, encoding: str | None = None,
@@ -138,6 +140,9 @@ class LogTab(QWidget):
         self._sync_line: int | None = None
         self._silent_until = 0.0                       # ignore our own scrolling after a sync
         self._pending_reveal: tuple[int, bool] | None = None
+        self._line_history: list[int] = []
+        self._line_history_pos = -1
+        self._navigating_history = False
         self._base_col = registry.default              # the columnizer before a merge wraps it
         self._find_from, self._find_fwd = -1, True
         self.path = path
@@ -239,6 +244,9 @@ class LogTab(QWidget):
         self.box_filter = StickyBox(self, self.ftable, font)
         self.box_results = StickyBox(self, self.stable, font)
         self.boxes = (self.box_main, self.box_filter, self.box_results)
+        tables = (self.table, self.ftable, self.stable, *(box.strip for box in self.boxes))
+        for table in tables:
+            table.filter_selected.connect(self.filter_selected_text)
         for tbl, vw in ((self.table, self.view), (self.ftable, self.fview), (self.stable, self.sview)):
             tbl.mark_double_clicked.connect(lambda row, v=vw: self._toggle_bookmark_line(v.line_number(row)))
         for panel, tbl, vw in (("main", self.table, self.view), ("filter", self.ftable, self.fview),
@@ -255,6 +263,10 @@ class LogTab(QWidget):
                 lambda row, b=box: self._toggle_bookmark_line(b.pview.line_number(row)))
             box.strip.doubleClicked.connect(
                 lambda ix, b=box: self.goto_line(b.pview.line_number(ix.row())) if ix.isValid() else None)
+        for tbl in (self.table, self.ftable, self.stable, *(box.strip for box in self.boxes)):
+            tbl.column_highlight_requested.connect(
+                lambda column, table=tbl: self.edit_column_highlights(table, column))
+        self.apply_column_highlights()
 
         self.main_finder = MainFinder(self)                  # Ctrl+F / F3 work in every panel
         self.table.panel_finder = self.main_finder
@@ -280,6 +292,7 @@ class LogTab(QWidget):
         self._delta_timer.timeout.connect(self._update_delta)
         for tbl, vw in ((self.table, self.view), (self.ftable, self.fview), (self.stable, self.sview)):
             tbl.selectionModel().selectionChanged.connect(partial(self._on_selection, tbl, vw))
+            tbl.selectionModel().currentChanged.connect(partial(self._on_current_selection, tbl, vw))
 
         self._sync_timer = QTimer(self)                  # scrolling / jumping -> tell the linked tabs
         self._sync_timer.setSingleShot(True)
@@ -523,6 +536,36 @@ class LogTab(QWidget):
         self._delta_src = (tbl, vw)
         self._delta_timer.start()
 
+    def _on_current_selection(self, _tbl, view, current, _previous) -> None:
+        if self._navigating_history or not current.isValid():
+            return
+        line = int(view.line_number(current.row()))
+        if line < 0 or (self._line_history and
+                        self._line_history_pos >= 0 and
+                        self._line_history[self._line_history_pos] == line):
+            return
+        self._line_history = self._line_history[:self._line_history_pos + 1]
+        self._line_history.append(line)
+        if len(self._line_history) > 200:
+            del self._line_history[0]
+        self._line_history_pos = len(self._line_history) - 1
+        self.navigation_changed.emit(*self.navigation_state())
+
+    def navigation_state(self) -> tuple[bool, bool]:
+        return self._line_history_pos > 0, 0 <= self._line_history_pos < len(self._line_history) - 1
+
+    def navigate_line_history(self, forward: bool) -> None:
+        target = self._line_history_pos + (1 if forward else -1)
+        if target < 0 or target >= len(self._line_history):
+            return
+        self._line_history_pos = target
+        self._navigating_history = True
+        try:
+            self.goto_line(self._line_history[target])
+        finally:
+            self._navigating_history = False
+        self.navigation_changed.emit(*self.navigation_state())
+
     def _update_delta(self) -> None:
         text = ""
         if self._delta_src is not None:
@@ -638,10 +681,45 @@ class LogTab(QWidget):
         for box in self.boxes:
             box.set_columnizer(c)
         self.columnizer = c
+        self.apply_column_highlights()
         for t in (self.table, self.ftable, self.stable):
             t.reset_columns()
         self.refit_columns()
         self.columnizer_changed.emit()
+
+    def apply_column_highlights(self) -> None:
+        """Reload this tab's column-specific regex rules from settings."""
+        models = [self.model, self.fmodel, self.smodel, *(box.pmodel for box in self.boxes)]
+        for model in models:
+            names = model.columnizer.column_names()
+            rules = {
+                name: self.settings.column_highlight_rules(model.columnizer.name, name)
+                for name in names
+            }
+            model.set_column_highlights(rules)
+
+    def edit_column_highlights(self, table, column: int) -> None:
+        model = table.model()
+        if column < GUTTER or column >= model.columnCount():
+            return
+        column_name = str(model.headerData(column, Qt.Orientation.Horizontal) or "")
+        columnizer_name = model.columnizer.name
+        dialog = ColumnHighlightDialog(
+            columnizer_name,
+            column_name,
+            self.settings.column_highlight_rules(columnizer_name, column_name),
+            self,
+        )
+        if dialog.exec():
+            rules = dialog.rules()
+            if rules is None:
+                return
+            self.settings.set_column_highlight_rules(columnizer_name, column_name, rules)
+            self.request.emit("column_highlights_changed", {})
+            self.status_message.emit(
+                f"Saved {len(rules)} highlight rule(s) for {column_name}"
+                if rules else f"Cleared highlight rules for {column_name}"
+            )
 
     def columnizer_choice(self) -> tuple[str | None, str]:
         """(name chosen by hand or None = automatic, name of the columnizer in use)."""
@@ -1107,6 +1185,15 @@ class LogTab(QWidget):
             self.filter_edit.focus_and_select()
         else:
             self.bottom.hide()
+
+    def filter_selected_text(self, text: str) -> None:
+        if not text:
+            return
+        self.set_filter_spec(
+            {"text": text, "regex": False, "case": True, "invert": False, "context": 0},
+            apply=True,
+        )
+        self.show_filter(True)
 
     def toggle_bottom(self) -> None:
         self.show_filter(not self.bottom.isVisible())

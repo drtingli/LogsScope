@@ -211,6 +211,10 @@ class MainWindow(QMainWindow):
         self.find_act = self._act(s, "&Find in this panel…", lambda: self._find_cmd("show"), "Ctrl+F")
         self.find_act.setToolTip("Search the panel that has the focus (main view, filter result, search results, "
                                  "bookmarks); F3 / Shift+F3 jump to the next / previous match and wrap around")
+        self.back_act = self._act(s, "&Back", lambda: self._cur(lambda t: t.navigate_line_history(False)),
+                                  "Alt+Left")
+        self.forward_act = self._act(s, "&Forward", lambda: self._cur(lambda t: t.navigate_line_history(True)),
+                                     "Alt+Right")
         self._act(s, "Find &next", lambda: self._find_cmd("next"), "F3")
         self._act(s, "Find &previous", lambda: self._find_cmd("prev"), "Shift+F3")
         self._act(s, "Find &all", lambda: self._cur(lambda t: t.find_all()), "Ctrl+Shift+A")
@@ -294,6 +298,9 @@ class MainWindow(QMainWindow):
         for a in (self.open_act, self.paste_act, self.save_act):
             tb.addAction(a)
         tb.addSeparator()
+        tb.addAction(self.back_act)
+        tb.addAction(self.forward_act)
+        tb.addSeparator()
         for a in (self.follow_act, self.autofit_act, self.wrap_act, self.fit_act):
             tb.addAction(a)
         tb.addSeparator()
@@ -343,6 +350,7 @@ class MainWindow(QMainWindow):
             (self.follow_act, "follow", "Follow"), (self.autofit_act, "autofit", "Auto-fit"),
             (self.wrap_act, "wrap", "Wrap"), (self.fit_act, "fit", "Fit now"), (self.find_act, "find", "Find"),
             (self.panel_act, "panel", "Filter"), (self.bookmark_panel.toggleViewAction(), "bookmark", "Bookmarks"),
+            (self.back_act, "back", "Back"), (self.forward_act, "forward", "Forward"),
             (self.delta_act, "delta", "\u0394t"), (self.sync_act, "sync", "Sync"),
             (self.link_dlg_act, "link", "Link"), (self.merge_act, "merge", "Merge"),
             (self.detach_act, "detach", "Detach"),
@@ -645,6 +653,7 @@ class MainWindow(QMainWindow):
         tab.time_sync_requested.connect(self._on_time_sync)
         tab.link_changed.connect(lambda t=tab: self._on_link_changed(t))
         tab.columnizer_changed.connect(self._refresh_col_combo)
+        tab.navigation_changed.connect(lambda *_args: self._refresh_tab_actions())
         tab.request.connect(lambda name, payload, t=tab: self._on_tab_request(t, name, payload))
 
     def _attach_tab(self, tab: LogTab, tooltip: str | None = None) -> None:
@@ -990,6 +999,8 @@ class MainWindow(QMainWindow):
             self.jump_to_source(tab, payload.get("line"))
         elif name == "highlight_text":
             self._highlight_text(str(payload.get("text") or ""))
+        elif name == "column_highlights_changed":
+            self._each_tab(lambda item: item.apply_column_highlights())
 
     def _show_delta_for(self, tab: LogTab, lines) -> None:
         if len(lines) < 2:
@@ -1053,6 +1064,9 @@ class MainWindow(QMainWindow):
 
     def _refresh_tab_actions(self) -> None:
         t = self.current_tab()
+        can_back, can_forward = t.navigation_state() if t is not None else (False, False)
+        self.back_act.setEnabled(can_back)
+        self.forward_act.setEnabled(can_forward)
         self.link_act.blockSignals(True)
         self.link_act.setChecked(bool(t is not None and t.linked))
         self.link_act.setEnabled(t is not None)

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 from .bookmarks import normalize_tags
+from .column_highlight import sanitize_rules
 from .ctxmenu import default_menu, sanitize_menu
 from .theme import default_theme, sanitize_theme
 from .highlight import DEFAULT_RULES, HighlightRule
@@ -45,6 +46,7 @@ DEFAULTS = {
     "recent_files": [],
     "encoding": "",              # "" = auto-detect; or e.g. "gbk"
     "regex_columnizers": [],     # parsing rules: [{"name","pattern","ignore_case","search","unmatched","names","auto","files","split_timestamp"}]
+    "column_highlights": {},     # {columnizer: {column: [column regex rules]}}
     "context_menu": default_menu(),   # right-click menu of the log panels (see core/ctxmenu.py)
     "toolbar_style": "icon_text_under",   # icon | text | icon_text_beside | icon_text_under
     "toolbar_icon_size": 24,     # 16 | 20 | 24 | 32
@@ -147,6 +149,31 @@ class Settings:
 
     def set_context_menu(self, items) -> None:
         self["context_menu"] = sanitize_menu(items)
+
+    def column_highlight_rules(self, columnizer: str, column: str) -> list[dict]:
+        groups = self.data.get("column_highlights")
+        if not isinstance(groups, dict):
+            return []
+        by_column = groups.get(columnizer)
+        if not isinstance(by_column, dict):
+            return []
+        return sanitize_rules(by_column.get(column))
+
+    def set_column_highlight_rules(self, columnizer: str, column: str, rules) -> None:
+        cleaned = sanitize_rules(rules)
+        groups = copy.deepcopy(self.data.get("column_highlights"))
+        if not isinstance(groups, dict):
+            groups = {}
+        by_column = groups.setdefault(columnizer, {})
+        if not isinstance(by_column, dict):
+            by_column = groups[columnizer] = {}
+        if cleaned:
+            by_column[column] = cleaned
+        else:
+            by_column.pop(column, None)
+            if not by_column:
+                groups.pop(columnizer, None)
+        self["column_highlights"] = groups
 
     # ------------------------------------------------------------ bookmark tags
     def remember_tags(self, tags) -> list[str]:

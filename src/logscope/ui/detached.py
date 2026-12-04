@@ -87,7 +87,8 @@ class DetachedWindow(QMainWindow):
         for a in (m.follow_act, m.autofit_act, m.wrap_act, m.fit_act):
             tb.addAction(a)
         tb.addSeparator()
-        for a in (m.find_act, m.panel_act, self.bookmark_panel.toggleViewAction(), m.delta_act):
+        for a in (m.back_act, m.forward_act, m.find_act, m.panel_act,
+                  self.bookmark_panel.toggleViewAction(), m.delta_act):
             tb.addAction(a)
         tb.addSeparator()
         for a in (m.sync_act, m.link_dlg_act, m.merge_act):

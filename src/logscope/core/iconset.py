@@ -26,6 +26,8 @@ ICONS: dict[str, str] = {
              '<polyline points="14 15 11 18 14 21"/><line x1="4" y1="18" x2="7" y2="18"/>'),
     "fit": ('<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>'
             '<line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>'),
+    "back": '<polyline points="15 18 9 12 15 6"/><line x1="9" y1="12" x2="21" y2="12"/>',
+    "forward": '<polyline points="9 18 15 12 9 6"/><line x1="15" y1="12" x2="3" y2="12"/>',
     "find": '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.1" y2="16.1"/>',
     "panel": '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="14" x2="21" y2="14"/>',
     "bookmark": '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>',

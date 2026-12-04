@@ -14,12 +14,13 @@ from PySide6.QtGui import (
     QColor, QFont, QFontMetrics, QGuiApplication, QPalette, QTextCharFormat, QTextLayout, QTextOption,
 )
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QFrame, QHeaderView, QLineEdit, QPlainTextEdit, QStyle,
+    QAbstractItemView, QApplication, QFrame, QHeaderView, QLineEdit, QMenu, QPlainTextEdit, QStyle,
     QStyleOptionViewItem, QTableView,
 )
 
 from ..core.widths import fit_to_width, merge_max
 from .clipboard import make_mime_data
+from .findbar import selected_text
 from .look import GridDelegate, style_table
 from .models import COL_LINE, COL_MARK, COL_PIN, FULL_ROLE, GUTTER, SPANS_ROLE
 
@@ -29,6 +30,40 @@ MAX_FIELD_PX = 100_000
 CELL_PAD_PX = 18                             # item margins + a little air
 MAX_COPY_ROWS = 100_000
 WHEEL_PX_PER_NOTCH = 64                      # sideways pixels per wheel notch (for an 8 px character cell)
+
+
+def _field_context_menu(editor):
+    menu = editor.createStandardContextMenu()
+    text = selected_text(editor)
+    if text:
+        menu.addSeparator()
+        action = menu.addAction("Filter selected text")
+        action.triggered.connect(lambda _checked=False, selected=text: editor.filter_selected(selected))
+    return menu
+
+
+class FieldLineEdit(QLineEdit):
+    def __init__(self, parent, filter_selected) -> None:
+        super().__init__(parent)
+        self.filter_selected = filter_selected
+
+    def field_context_menu(self):
+        return _field_context_menu(self)
+
+    def contextMenuEvent(self, event) -> None:
+        self.field_context_menu().exec(event.globalPos())
+
+
+class FieldPlainTextEdit(QPlainTextEdit):
+    def __init__(self, parent, filter_selected) -> None:
+        super().__init__(parent)
+        self.filter_selected = filter_selected
+
+    def field_context_menu(self):
+        return _field_context_menu(self)
+
+    def contextMenuEvent(self, event) -> None:
+        self.field_context_menu().exec(event.globalPos())
 
 
 def wrapped_line_count(text: str, font: QFont, width: int) -> int:
@@ -59,14 +94,15 @@ class FieldDelegate(GridDelegate):
         self._view = view
 
     def createEditor(self, parent, option, index):
+        filter_selected = self._view.filter_selected.emit
         if self._view.wrap:
-            ed = QPlainTextEdit(parent)
+            ed = FieldPlainTextEdit(parent, filter_selected)
             ed.setReadOnly(True)
             ed.setFrameShape(QFrame.Shape.NoFrame)
             ed.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
             ed.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         else:
-            ed = QLineEdit(parent)
+            ed = FieldLineEdit(parent, filter_selected)
             ed.setReadOnly(True)
             ed.setFrame(False)
         ed.setFont(self._view.font())
@@ -143,7 +179,9 @@ class FieldDelegate(GridDelegate):
 
 class LogTableView(QTableView):
     copied = Signal(str)
+    filter_selected = Signal(str)
     mark_double_clicked = Signal(int)          # row whose bookmark-marker cell was double-clicked
+    column_highlight_requested = Signal(int)
 
     def __init__(self, model, font: QFont, parent=None, settings=None) -> None:
         super().__init__(parent)
@@ -180,6 +218,8 @@ class LogTableView(QTableView):
         hh.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)   # text starts at the left
         hh.setStretchLastSection(True)
         hh.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        hh.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        hh.customContextMenuRequested.connect(self._header_context_menu)
         self.reset_columns()
 
         self._layout_timer = QTimer(self)
@@ -399,6 +439,17 @@ class LogTableView(QTableView):
             e.accept()
             return
         super().mouseDoubleClickEvent(e)
+
+    def _header_context_menu(self, pos) -> None:
+        header = self.horizontalHeader()
+        column = header.logicalIndexAt(pos)
+        if column < GUTTER or column >= self.model().columnCount():
+            return
+        name = self.model().headerData(column, Qt.Orientation.Horizontal) or "Column"
+        menu = QMenu(self)
+        action = menu.addAction(f"Highlight rules for “{name}”…")
+        action.triggered.connect(lambda: self.column_highlight_requested.emit(column))
+        menu.exec(header.mapToGlobal(pos))
 
     # ----------------------------------------------------------------- copy
     def keyPressEvent(self, e) -> None:

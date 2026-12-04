@@ -8,6 +8,7 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
 from PySide6.QtGui import QBrush, QColor
 
 from ..core.bookmarks import tags_text
+from ..core.column_highlight import ColumnHighlightEngine, merge_spans
 from ..core.theme import contrast_fg
 
 COL_MARK, COL_PIN, COL_LINE = 0, 1, 2     # the three gutter columns in front of the log fields
@@ -35,6 +36,7 @@ class LogTableModel(QAbstractTableModel):
         self.row_style = None                  # callable(line) -> (fg, soft bg, solid bg) | None (merged tabs)
         self.source_col = -1                   # column that gets the solid background
         self._cols = columnizer.column_names()
+        self._column_highlights = [ColumnHighlightEngine() for _ in self._cols]
         self._cache: OrderedDict[int, tuple] = OrderedDict()
 
     # ------------------------------------------------------------ Qt model API
@@ -107,10 +109,15 @@ class LogTableModel(QAbstractTableModel):
             cells = self._info(ln)[1]
             return cells[k][:MAX_CELL] if k < len(cells) else ""
         if role == SPANS_ROLE:
-            if k < 0 or not self.highlight.has_word_rules:
+            if k < 0:
                 return None
             cells = self._info(ln)[1]
-            return (self.highlight.spans(cells[k][:MAX_CELL]) or None) if k < len(cells) else None
+            if k >= len(cells):
+                return None
+            text = cells[k][:MAX_CELL]
+            global_spans = self.highlight.spans(text) if self.highlight.has_word_rules else []
+            column_spans = self._column_highlights[k].spans(text)
+            return merge_spans(column_spans, global_spans) or None
         if role == FULL_ROLE:
             if col == COL_LINE:
                 return str(ln + 1)
@@ -195,6 +202,12 @@ class LogTableModel(QAbstractTableModel):
         bookmark = self.bookmarks.get(self.view.line_number(row))
         return "" if bookmark is None else (bookmark.marker or self.marker)
 
+    def set_column_highlights(self, rules_by_column: dict[str, list[dict]]) -> None:
+        self._column_highlights = [
+            ColumnHighlightEngine(rules_by_column.get(name, [])) for name in self._cols
+        ]
+        self.refresh_all()
+
     # ------------------------------------------------------- change notifiers
     def lines_changed(self, first_line: int, total: int) -> None:
         """Reader reported: lines >= first_line are new/changed; total lines now."""
@@ -240,5 +253,6 @@ class LogTableModel(QAbstractTableModel):
         self.beginResetModel()
         self.columnizer = columnizer
         self._cols = columnizer.column_names()
+        self._column_highlights = [ColumnHighlightEngine() for _ in self._cols]
         self._cache.clear()
         self.endResetModel()

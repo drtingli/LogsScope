@@ -259,6 +259,47 @@ class DetachedLayout(unittest.TestCase):
                 window.deleteLater()
                 self.app.processEvents()
 
+    def test_selected_line_history_back_and_forward(self):
+        import tempfile
+        from unittest.mock import patch
+
+        from logscope.core.columnizers import ColumnizerRegistry
+        from logscope.core.settings import Settings
+        from logscope.ui.main_window import MainWindow
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sample.log"
+            path.write_text("one\ntwo\nthree\n", encoding="utf-8")
+            settings = Settings(Path(folder) / "settings")
+            window = MainWindow(settings, ColumnizerRegistry())
+            try:
+                with patch("logscope.ui.log_tab.ReaderWorker.start"):
+                    tab = window.open_file(str(path), remember=False)
+                tab.reader.poll()
+                tab._on_lines_changed(0, tab.reader.count)
+                tab.table.selectRow(0)
+                tab.table.selectRow(2)
+                self.app.processEvents()
+
+                self.assertEqual(tab.navigation_state(), (True, False))
+                self.assertTrue(window.back_act.isEnabled())
+                self.assertFalse(window.forward_act.isEnabled())
+                tab.navigate_line_history(False)
+                self.assertEqual(tab.current_line(), 0)
+                self.assertEqual(tab.navigation_state(), (False, True))
+                tab.navigate_line_history(True)
+                self.assertEqual(tab.current_line(), 2)
+                self.assertEqual(tab.navigation_state(), (True, False))
+
+                tab.navigate_line_history(False)
+                tab.table.selectRow(1)
+                self.app.processEvents()
+                self.assertEqual(tab.navigation_state(), (True, False))
+            finally:
+                window.close()
+                window.deleteLater()
+                self.app.processEvents()
+
     def test_detach_shows_log_and_reattach_preserves_it(self):
         import tempfile
         from unittest.mock import patch

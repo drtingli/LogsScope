@@ -279,7 +279,8 @@ class Icons(unittest.TestCase):
         import re
         used = set(re.findall(r'"(\w+)", "[^"]+"\)', src))                # decorate(..., "name", "Caption")
         used |= set(re.findall(r'\(self\.\w+, "(\w+)", "', src))
-        wanted = {"open", "paste", "save", "follow", "autofit", "wrap", "fit", "find", "panel", "bookmark",
+        wanted = {"open", "paste", "save", "follow", "autofit", "wrap", "fit", "back", "forward",
+                  "find", "panel", "bookmark",
                   "delta", "sync", "link", "merge", "detach", "reattach"}
         for name in wanted:
             self.assertIn(name, iconset.ICONS, name)
