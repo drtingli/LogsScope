@@ -3,11 +3,13 @@ import unittest
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QLineEdit
+from PySide6.QtCore import Qt
 
 from logscope.core.column_highlight import ColumnHighlightEngine, merge_spans, sanitize_rules, validate_pattern
 from logscope.core.highlight import HighlightEngine, HighlightRule
 from logscope.core.settings import Settings
 from logscope.ui.columnhighlightdialog import ColumnHighlightDialog
+from logscope.ui.dialogs import C_ON, HighlightDialog
 from logscope.ui.models import GUTTER, SPANS_ROLE, LogTableModel
 
 
@@ -121,6 +123,17 @@ class ColumnHighlightDialogTests(unittest.TestCase):
 
         self.assertEqual([rule["pattern"] for rule in rules], ["WARN|ERROR", "FATAL"])
         self.assertTrue(rules[0]["case_sensitive"])
+        dialog.close()
+
+    def test_general_highlight_dialog_preserves_enabled_state(self):
+        rule = HighlightRule("ERROR", enabled=False)
+        dialog = HighlightDialog({"Default": [rule]}, "Default")
+
+        self.assertEqual(dialog.table.item(0, C_ON).checkState(), Qt.CheckState.Unchecked)
+        dialog.table.item(0, C_ON).setCheckState(Qt.CheckState.Checked)
+        edited = dialog.rules()[0]
+
+        self.assertTrue(edited.enabled)
         dialog.close()
 
 

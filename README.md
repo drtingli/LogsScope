@@ -13,7 +13,7 @@ LogScope is a desktop log viewer and tail tool written in Python with PySide6.
 - Right-click selected field text to run it as a literal, case-sensitive filter
 - Copy selected rows with OS-native line endings; Options can add a separate bookmark column and styled HTML
 - Open File starts in the active log's folder and remembers folders from the 10 most recent files
-- Line and column-specific regex highlighting rules with configurable colors
+- Line and column-specific regex highlighting rules with configurable colors and per-rule enable/disable
 - Bookmarks with tags and emoji markers
 - Columnizers with auto-detection and user-defined regex rules
 - UTF-8 / UTF-16 / GBK support, truncation/rotation detection

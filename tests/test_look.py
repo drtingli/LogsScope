@@ -99,6 +99,15 @@ class WindowThemeTests(unittest.TestCase):
 
 
 class HighlightScopeTests(unittest.TestCase):
+    def test_disabled_rules_are_kept_but_do_not_match(self):
+        disabled = HighlightRule("fatal", whole_line=True, enabled=False)
+        word_disabled = HighlightRule("user", whole_line=False, enabled=False)
+        h = HighlightEngine([disabled, word_disabled])
+        self.assertEqual(h.rules, [disabled, word_disabled])
+        self.assertIsNone(h.match("fatal error"))
+        self.assertEqual(h.spans("user"), [])
+        self.assertFalse(h.has_word_rules)
+
     def test_whole_line_vs_words(self):
         h = HighlightEngine([
             HighlightRule("fatal", False, False, "#fff", "#f00", True),
@@ -130,6 +139,10 @@ class HighlightScopeTests(unittest.TestCase):
         self.assertEqual([r.whole_line for r in back["G"]], [False, True])
         old = groups_from_json({"name": "O", "rules": [{"pattern": "p"}]})
         self.assertTrue(old["O"][0].whole_line)
+        self.assertTrue(old["O"][0].enabled)
+        disabled = groups_from_json({"name": "D", "rules": [{"pattern": "p", "enabled": False}]})
+        self.assertFalse(disabled["D"][0].enabled)
+        self.assertFalse(groups_to_json(disabled)["groups"]["D"][0]["enabled"])
 
 
 class BookmarkMarkerTests(unittest.TestCase):

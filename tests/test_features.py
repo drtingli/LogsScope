@@ -56,11 +56,14 @@ class SettingsTests(unittest.TestCase):
         s = Settings(self.dir)
         groups = s.highlight_groups()
         self.assertIn("Default", groups)
-        groups["Network"] = [HighlightRule("timeout", False, False, "#ffffff", "#0000ff")]
+        groups["Network"] = [
+            HighlightRule("timeout", False, False, "#ffffff", "#0000ff", enabled=False)
+        ]
         s.set_highlight_groups(groups, "Network")
         s2 = Settings(self.dir)
         self.assertEqual(s2.active_group, "Network")
         self.assertEqual(s2.highlight_rules()[0].bg, "#0000ff")
+        self.assertFalse(s2.highlight_rules()[0].enabled)
         s2.set_active_group("Default")
         self.assertEqual(Settings(self.dir).active_group, "Default")
         s2.set_active_group("does-not-exist")

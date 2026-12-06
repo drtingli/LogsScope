@@ -16,6 +16,7 @@ class HighlightRule:
     fg: str = "#000000"
     bg: str = "#ffff99"
     whole_line: bool = True        # False: only the matching words are coloured
+    enabled: bool = True           # keep disabled rules in saved groups for later use
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -30,6 +31,8 @@ class HighlightEngine:
         self._compiled = []              # whole-line rules
         self._words = []                 # (rule, compiled regex) for matching-words-only rules
         for r in self.rules:
+            if not r.enabled:
+                continue
             try:
                 if not r.whole_line:
                     flags = 0 if r.case_sensitive else re.IGNORECASE
@@ -112,6 +115,7 @@ def _rule_from_dict(d) -> HighlightRule | None:
         fg if isinstance(fg, str) and HEX_COLOUR.match(fg) else base.fg,
         bg if isinstance(bg, str) and HEX_COLOUR.match(bg) else base.bg,
         d.get("whole_line") is not False,
+        d.get("enabled") is not False,
     )
 
 

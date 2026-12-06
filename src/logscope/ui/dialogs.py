@@ -16,8 +16,8 @@ from ..core.actions import launch, sanitize_action, split_command
 from ..core.highlight import HighlightRule, groups_from_json, groups_to_json, validate_rule
 from ..core.jsonio import atomic_write_json, read_json
 
-COLS = ["Pattern", "Regex", "Case", "Whole line", "Text colour", "Background", "Preview"]
-C_PAT, C_RX, C_CASE, C_WHOLE, C_FG, C_BG, C_PREV = range(7)
+COLS = ["On", "Pattern", "Regex", "Case", "Whole line", "Text colour", "Background", "Preview"]
+C_ON, C_PAT, C_RX, C_CASE, C_WHOLE, C_FG, C_BG, C_PREV = range(8)
 PRESETS = [("Red", "#ffffff", "#c0392b"), ("Orange", "#000000", "#f5cd79"), ("Yellow", "#000000", "#ffff99"),
            ("Green", "#000000", "#b8e994"), ("Blue", "#ffffff", "#2d6cdf"), ("Grey", "#000000", "#d0d0d0"),
            ("Purple", "#ffffff", "#8e44ad")]
@@ -140,7 +140,8 @@ class HighlightDialog(QDialog):
         self.table = QTableWidget(0, len(COLS))
         self.table.setHorizontalHeaderLabels(COLS)
         self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setColumnWidth(0, 280)
+        self.table.setColumnWidth(C_ON, 48)
+        self.table.setColumnWidth(C_PAT, 260)
         self.table.cellDoubleClicked.connect(self._pick_colour)
         self.table.setToolTip("Whole line: colour the entire row.  Unchecked: colour only the matching words.\n"
                               "Select rows, then use the colour buttons - or double-click a colour cell.")
@@ -285,8 +286,9 @@ class HighlightDialog(QDialog):
     def _add_row(self, r: HighlightRule) -> None:
         row = self.table.rowCount()
         self.table.insertRow(row)
-        self.table.setItem(row, 0, QTableWidgetItem(r.pattern))
-        for col, flag in ((C_RX, r.regex), (C_CASE, r.case_sensitive), (C_WHOLE, r.whole_line)):
+        self.table.setItem(row, C_PAT, QTableWidgetItem(r.pattern))
+        for col, flag in ((C_ON, r.enabled), (C_RX, r.regex), (C_CASE, r.case_sensitive),
+                          (C_WHOLE, r.whole_line)):
             it = QTableWidgetItem()
             it.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
             it.setCheckState(Qt.CheckState.Checked if flag else Qt.CheckState.Unchecked)
@@ -355,7 +357,7 @@ class HighlightDialog(QDialog):
     def rules(self) -> list[HighlightRule]:
         out = []
         for row in range(self.table.rowCount()):
-            pat = self.table.item(row, 0).text()
+            pat = self.table.item(row, C_PAT).text()
             if not pat:
                 continue
             out.append(HighlightRule(
@@ -365,6 +367,7 @@ class HighlightDialog(QDialog):
                 self.table.item(row, C_FG).text(),
                 self.table.item(row, C_BG).text(),
                 self.table.item(row, C_WHOLE).checkState() == Qt.CheckState.Checked,
+                self.table.item(row, C_ON).checkState() == Qt.CheckState.Checked,
             ))
         return out
 
