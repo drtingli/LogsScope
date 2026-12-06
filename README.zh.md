@@ -78,7 +78,10 @@ chmod +x packaging/build_exe.sh
 
 为获得更好性能，建议先把项目复制到 WSL 文件系统（例如 `~/logscope`）再构建。
 
-结果位于 `dist/LogScope/`（Windows 为 `LogScope.exe`）。
+结果位于 `dist/LogScope/`（Windows 为 `LogScope.exe`）。`src/logscope/_version.py` 是唯一版本源，
+`pyproject.toml`、运行时版本、Windows 资源元数据和发布 zip 名都从它派生。zip 使用该文件中带
+`v` 前缀的版本（例如 `dist/LogScope-v0.1.2-win64.zip`）。若 `HEAD` 有精确 Git 标签，构建会验证
+标签与版本一致，不一致时立即失败。
 
 ## 项目结构
 

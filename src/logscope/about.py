@@ -11,10 +11,12 @@ APP_NAME = "LogScope"
 TAGLINE = "A lightweight local tool for analyzing log files, with flexible highlighting and filtering plus live monitoring."
 AUTHOR = "Ting Li"                     # edit these lines to change what the About box shows
 COPYRIGHT = "Copyright (c) 2026 Ting Li"
-BUILD_DATE = "2026-11-14"
+BUILD_DATE = "2026-12-06"
 CREDITS = "Built with Python and PySide6."
 
 CHANGELOG = [
+    (__version__, "Clipboard styling and bookmark columns, navigation history, selected-text filtering, "
+                  "column highlighting, and centralized keyboard shortcuts."),
     ("0.1.0", "Initial public release."),
 ]
 

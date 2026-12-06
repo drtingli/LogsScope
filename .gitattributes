@@ -1,0 +1,2 @@
+packaging/build_exe.sh text eol=lf
+src/logscope/_version.py text eol=lf

@@ -132,7 +132,7 @@ class Registry(unittest.TestCase):
 
 class About(unittest.TestCase):
     def test_version_and_author(self):
-        self.assertEqual(__version__, "0.1.0")
+        self.assertEqual(__version__, "0.1.2")
         html = about.about_html()
         self.assertIn(__version__, html)
         self.assertIn(about.AUTHOR, html)
@@ -312,6 +312,15 @@ class Packaging(unittest.TestCase):
         self.assertIn("console=False", spec)
         self.assertIn("logscope.ico", spec)
 
+    def test_release_archives_use_project_version_and_validate_exact_tag(self):
+        for name in ("build_exe.ps1", "build_exe_onefile.ps1", "build_exe.sh"):
+            script = (ROOT / "packaging" / name).read_text(encoding="utf-8")
+            self.assertIn("git describe --tags --exact-match HEAD", script)
+            self.assertIn("_version.py", script)
+            self.assertIn("release_version.py check", script)
+            self.assertTrue("expected_tag" in script.lower() or "expectedtag" in script.lower())
+            self.assertNotIn("LogScope-0.1.0-", script)
+
     def test_version_resource_matches(self):
         text = (ROOT / "packaging" / "version_info.txt").read_text(encoding="utf-8")
         self.assertIn(f"'FileVersion', '{__version__}'", text)
@@ -320,7 +329,8 @@ class Packaging(unittest.TestCase):
     def test_gui_script_entry(self):
         toml = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('logscope-gui = "logscope.app:gui_main"', toml)
-        self.assertIn(f'version = "{__version__}"', toml)
+        self.assertIn('dynamic = ["version"]', toml)
+        self.assertIn('version = { attr = "logscope._version.__version__" }', toml)
 
     def test_app_module_imports_without_qt_side_effects(self):
         from logscope import app

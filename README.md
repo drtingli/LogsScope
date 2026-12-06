@@ -78,7 +78,11 @@ chmod +x packaging/build_exe.sh
 
 For better performance, copy the project into the WSL filesystem first, e.g. `~/logscope`.
 
-The result is in `dist/LogScope/` (Windows: `LogScope.exe`).
+The result is in `dist/LogScope/` (Windows: `LogScope.exe`). `src/logscope/_version.py` is the
+single version source; `pyproject.toml`, runtime version, Windows resource metadata and release
+zip names all derive from it. Release zip names use the `v`-prefixed value from that file (for example,
+`dist/LogScope-v0.1.2-win64.zip`). When `HEAD` has an exact Git tag, the build fails unless
+that tag matches the project version.
 
 ## Project layout
 
