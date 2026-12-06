@@ -23,6 +23,7 @@ from .clipboard import make_mime_data
 from .findbar import selected_text
 from .look import GridDelegate, style_table
 from .models import COL_LINE, COL_MARK, COL_PIN, FULL_ROLE, GUTTER, SPANS_ROLE
+from .shortcuts import LOCAL_DEFAULTS, matches_shortcut
 
 DEFAULT_FIELD_PX = 160
 MIN_FIELD_PX = 48
@@ -453,14 +454,19 @@ class LogTableView(QTableView):
 
     # ----------------------------------------------------------------- copy
     def keyPressEvent(self, e) -> None:
-        if e.key() == Qt.Key.Key_C and e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+        if matches_shortcut(self.settings or {}, "copy_selected_lines", e, LOCAL_DEFAULTS["copy_selected_lines"]):
             self.copy_selected_lines()
             return
-        if e.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right) and e.modifiers() == Qt.KeyboardModifier.NoModifier \
-                and self.state() != QAbstractItemView.State.EditingState:
+        if self.state() != QAbstractItemView.State.EditingState and (
+                matches_shortcut(self.settings or {}, "scroll_columns_left", e, LOCAL_DEFAULTS["scroll_columns_left"])
+                or matches_shortcut(self.settings or {}, "scroll_columns_right", e, LOCAL_DEFAULTS["scroll_columns_right"])
+        ):
             bar = self.horizontalScrollBar()                      # the cursor keys scroll sideways, on request only
             step = bar.singleStep() * 4
-            bar.setValue(bar.value() + (step if e.key() == Qt.Key.Key_Right else -step))
+            right = matches_shortcut(
+                self.settings or {}, "scroll_columns_right", e, LOCAL_DEFAULTS["scroll_columns_right"]
+            )
+            bar.setValue(bar.value() + (step if right else -step))
             e.accept()
             return
         super().keyPressEvent(e)

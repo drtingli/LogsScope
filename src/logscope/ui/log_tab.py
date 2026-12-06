@@ -743,6 +743,10 @@ class LogTab(QWidget):
         if autofit or wrap:
             self.refit_columns()
 
+    def apply_shortcuts(self) -> None:
+        self.ffind.apply_shortcuts()
+        self.sfind.apply_shortcuts()
+
     def set_columnizer(self, name: str | None) -> None:
         """``None`` = automatic detection."""
         if name is None:

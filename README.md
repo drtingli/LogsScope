@@ -9,6 +9,7 @@ LogScope is a desktop log viewer and tail tool written in Python with PySide6.
 - Tail / follow tail, multi-tab, drag-and-drop open, recent files
 - Regex search (previous / next / all) and per-panel find (Ctrl+F, F3)
 - Back / Forward navigation through previously selected lines (Alt+Left / Alt+Right)
+- Central shortcut manager with text/shortcut-capture search, primary/alternate clearing, reset, and conflict checks
 - Filter view (F4 or Ctrl+Shift+F; regex, invert, spread context, tail filter, filter-to-new-tab)
 - Right-click selected field text to run it as a literal, case-sensitive filter
 - Copy selected rows with OS-native line endings; Options can add a separate bookmark column and styled HTML

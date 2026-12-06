@@ -8,7 +8,7 @@ window puts the tab back into the main window; "Close tab" really closes it.
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QLabel, QMainWindow, QToolBar, QVBoxLayout, QWidget
 
 from .bookmark_panel import BookmarkPanel
@@ -68,7 +68,12 @@ class DetachedWindow(QMainWindow):
             if title == "&View":
                 m.addAction(self.bookmark_panel.toggleViewAction())
                 self.bookmark_panel.toggleViewAction().setText("&Bookmarks panel")
-                self.bookmark_panel.toggleViewAction().setShortcut(QKeySequence("Ctrl+B"))
+                self.main.shortcut_manager.define(
+                    "toggle_bookmarks_panel", "&View",
+                    self.bookmark_panel.toggleViewAction().text(),
+                    ("Ctrl+B",),
+                    self.bookmark_panel.toggleViewAction(),
+                )
             for a in shared.get(title, []):
                 if a is None:
                     m.addSeparator()

@@ -58,6 +58,7 @@ DEFAULTS = {
     "filter_history": [],
     "saved_filters": [],         # [{"name","text","regex","case","invert","context"}]
     "restore_session": True,
+    "shortcuts": {},               # command id -> [primary, optional alternate]
     "session": {},
 }
 

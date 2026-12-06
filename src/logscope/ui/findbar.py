@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from ..core.search import LineMatcher, find_in_rows, selection_to_query
 from .widgets import HistoryCombo
+from .shortcuts import LOCAL_DEFAULTS, shortcut_bindings
 from .workers import FuncWorker
 
 
@@ -174,10 +175,20 @@ class PanelFindBar(QWidget):
         lay.addWidget(self.edit, 1)
         for w in (self.regex, self.case, prev_b, next_b, self.label, close):
             lay.addWidget(w)
-        esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
-        esc.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        esc.activated.connect(self.hide_bar)
+        self._close_shortcuts: list[QShortcut] = []
+        self.apply_shortcuts()
         self.hide()
+
+    def apply_shortcuts(self) -> None:
+        for shortcut in self._close_shortcuts:
+            shortcut.setParent(None)
+            shortcut.deleteLater()
+        self._close_shortcuts = []
+        for text in shortcut_bindings(self.settings, "close_panel_find", LOCAL_DEFAULTS["close_panel_find"]):
+            shortcut = QShortcut(QKeySequence(text), self)
+            shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            shortcut.activated.connect(self.hide_bar)
+            self._close_shortcuts.append(shortcut)
 
     # ----------------------------------------------------------- panel_finder
     def show_bar(self, text: str = "") -> None:

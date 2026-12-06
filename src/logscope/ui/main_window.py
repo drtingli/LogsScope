@@ -9,7 +9,7 @@ import sys
 
 from PySide6.QtCore import QEvent, QSize, QTimer, Qt, QUrl
 from PySide6.QtGui import (
-    QAction, QActionGroup, QColor, QDesktopServices, QGuiApplication, QIcon, QKeySequence, QPalette, QPixmap,
+    QAction, QActionGroup, QColor, QDesktopServices, QGuiApplication, QIcon, QPalette, QPixmap,
 )
 from PySide6.QtWidgets import (
     QApplication, QColorDialog, QFileDialog, QInputDialog, QLabel, QMainWindow, QMenu, QMessageBox,
@@ -32,6 +32,7 @@ from .bookmark_panel import BookmarkPanel
 from .appearance import AppearanceDialog
 from .detached import DetachedWindow
 from .dialogs import HighlightDialog
+from .shortcuts import ShortcutDialog, ShortcutManager, command_id
 from .findbar import focused_finder, selected_text
 from .linkdialog import LinkDialog
 from .log_tab import LogTab
@@ -79,6 +80,7 @@ class MainWindow(QMainWindow):
         self._merge_worker: FuncWorker | None = None
         self.detached: list[DetachedWindow] = []        # tabs living in windows of their own
         self._menu_actions: dict[str, list] = {}        # shared with the detached windows
+        self.shortcut_manager = ShortcutManager(settings)
         self.tabs = TabHost()
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self._on_tab_changed)
@@ -111,11 +113,18 @@ class MainWindow(QMainWindow):
         self._tick.start(SESSION_TICK_MS)
 
     # ------------------------------------------------------------------ menus
-    def _act(self, menu, text, slot, shortcut=None, checkable=False):
+    def _act(self, menu, text, slot, shortcut=None, checkable=False,
+             shortcut_id: str | None = None, default_shortcuts=None):
         a = QAction(text, self)
         a.setCheckable(checkable)
-        if shortcut:
-            a.setShortcut(QKeySequence(shortcut))
+        shortcuts = default_shortcuts if default_shortcuts is not None else shortcut
+        self.shortcut_manager.define(
+            shortcut_id or command_id(menu.title(), text),
+            menu.title(),
+            text,
+            () if shortcuts is None else shortcuts,
+            a,
+        )
         a.triggered.connect(slot)
         menu.addAction(a)
         self._menu_actions.setdefault(menu.title(), []).append(a)
@@ -143,9 +152,12 @@ class MainWindow(QMainWindow):
         v = self.menuBar().addMenu("&View")
         self.follow_act = self._act(v, "&Follow tail", self._follow_toggled, "Ctrl+T", True)
         self.follow_act.setChecked(bool(self.settings["follow_tail"]))
-        self.panel_act = self._act(v, "Filter / results &panel",
-                                   lambda: self._cur(lambda t: t.toggle_bottom()))
-        self.panel_act.setShortcuts([QKeySequence("F4"), QKeySequence("Ctrl+Shift+F")])
+        self.panel_act = self._act(
+            v, "Filter / results &panel",
+            lambda: self._cur(lambda t: t.toggle_bottom()),
+            shortcut_id="toggle_filter_panel",
+            default_shortcuts=("F4", "Ctrl+Shift+F"),
+        )
         v.addSeparator()
         self.autofit_act = self._act(v, "&Auto-fit column widths", self._autofit_toggled, checkable=True)
         self.autofit_act.setChecked(bool(self.settings["autofit_columns"]))
@@ -165,7 +177,7 @@ class MainWindow(QMainWindow):
         v.addSeparator()
         bm_toggle = self.bookmark_panel.toggleViewAction()
         bm_toggle.setText("&Bookmarks panel")
-        bm_toggle.setShortcut(QKeySequence("Ctrl+B"))
+        self.shortcut_manager.define("toggle_bookmarks_panel", "&View", bm_toggle.text(), ("Ctrl+B",), bm_toggle)
         v.addAction(bm_toggle)
         self._act(v, "&Reload", self._reload, "F5")
         self.led_act = self._act(v, "Activity &LED in the tabs", self._led_toggled, checkable=True)
@@ -276,6 +288,7 @@ class MainWindow(QMainWindow):
         self.copy_bookmarks_act.setToolTip(
             "Add a separate bookmark column before the log message; unbookmarked rows keep the column empty")
         self._act(o, "&Highlight rules…", self._edit_highlight)
+        self._act(o, "&Keyboard shortcuts…", self.edit_shortcuts)
         self.group_menu = o.addMenu("Highlight &group")
         self.group_menu.aboutToShow.connect(self._rebuild_group_menu)
         self._act(o, "&Context menu (right-click)…", self.edit_context_menu)
@@ -988,6 +1001,12 @@ class MainWindow(QMainWindow):
         if dlg.exec():
             self.settings.set_context_menu(dlg.menu())
             self.statusBar().showMessage("Context menu saved - it applies the next time you right-click", 6000)
+
+    def edit_shortcuts(self) -> None:
+        dialog = ShortcutDialog(self.shortcut_manager, self._dialog_parent())
+        if dialog.exec():
+            self._each_tab(lambda tab: tab.apply_shortcuts())
+            self.statusBar().showMessage("Keyboard shortcuts updated", 5000)
 
     def _on_tab_request(self, tab: LogTab, name: str, payload: dict) -> None:
         """Context-menu items that need the main window."""
