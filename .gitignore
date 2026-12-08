@@ -11,3 +11,7 @@ dist/
 
 # ignore all dot-folders at root
 /.*/
+!.github/
+.github/*
+!.github/workflows/
+

@@ -1,0 +1,18 @@
+# Hook config shared by pre-commit and prek.
+# Install with `pre-commit install` or `prek install`; run all hooks with
+# `pre-commit run --all-files` or `prek run --all-files`.
+repos:
+  - repo: local
+    hooks:
+      - id: tests
+        name: unittest suite
+        entry: uv run python -m unittest discover -s tests
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: version-check
+        name: verify version source and exact tag
+        entry: uv run python packaging/release_version.py check
+        language: system
+        pass_filenames: false
+        always_run: true
