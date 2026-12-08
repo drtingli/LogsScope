@@ -2,11 +2,21 @@
 # Install with `pre-commit install` or `prek install`; run all hooks with
 # `pre-commit run --all-files` or `prek run --all-files`.
 repos:
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.7
+    hooks:
+      - id: actionlint
   - repo: local
     hooks:
+      - id: qt-runtime
+        name: Qt runtime smoke check
+        entry: uv run python packaging/qt_smoke.py
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: tests
-        name: unittest suite
-        entry: uv run python -m unittest discover -s tests
+        name: pytest suite
+        entry: uv run pytest
         language: system
         pass_filenames: false
         always_run: true

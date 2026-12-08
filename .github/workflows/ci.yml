@@ -7,12 +7,22 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
+      - name: Lint workflow
+        run: uvx pre-commit run actionlint --all-files
+      - name: Install Qt runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libegl1
+      - name: Check Qt runtime
+        run: uv run python packaging/qt_smoke.py
       - name: Run tests
-        run: uv run python -m unittest discover -s tests
+        run: uv run pytest
       - name: Verify version source and exact tag
         run: uv run python packaging/release_version.py check

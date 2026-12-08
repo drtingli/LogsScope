@@ -26,9 +26,7 @@ LogScope is a desktop log viewer and tail tool written in Python with PySide6.
 ## Installation
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-pip install -e .[dev]
+uv sync --extra dev
 ```
 
 ## Quick start
@@ -43,9 +41,10 @@ logscope --version                # print the version
 Tests and benchmarks:
 
 ```bash
-pytest
-python tools/bench.py --mb 500
-python tools/logwriter.py demo.log --rate 20000 --seconds 60 --rotate-mb 5
+uv run pytest
+uv run python packaging/qt_smoke.py  # optional Qt runtime check
+uv run python tools/bench.py --mb 500
+uv run python tools/logwriter.py demo.log --rate 20000 --seconds 60 --rotate-mb 5
 ```
 
 ## Building an executable

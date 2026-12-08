@@ -56,4 +56,5 @@ testpaths = ["tests"]
 [dependency-groups]
 dev = [
     "pyinstaller>=6.22.3",
+    "pytest>=7",
 ]
