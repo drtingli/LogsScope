@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QLineEdit
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
 
 from logscope.core.column_highlight import ColumnHighlightEngine, merge_spans, sanitize_rules, validate_pattern
 from logscope.core.highlight import HighlightEngine, HighlightRule
@@ -106,6 +106,11 @@ class ColumnHighlightDialogTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication(["logscope-test", "-platform", "offscreen"])
 
+    @classmethod
+    def tearDownClass(cls):
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        cls.app.processEvents()
+
     def test_dialog_returns_editable_regex_rules(self):
         dialog = ColumnHighlightDialog(
             "Two fields",
@@ -124,6 +129,7 @@ class ColumnHighlightDialogTests(unittest.TestCase):
         self.assertEqual([rule["pattern"] for rule in rules], ["WARN|ERROR", "FATAL"])
         self.assertTrue(rules[0]["case_sensitive"])
         dialog.close()
+        dialog.deleteLater()
 
     def test_general_highlight_dialog_preserves_enabled_state(self):
         rule = HighlightRule("ERROR", enabled=False)
@@ -135,6 +141,7 @@ class ColumnHighlightDialogTests(unittest.TestCase):
 
         self.assertTrue(edited.enabled)
         dialog.close()
+        dialog.deleteLater()
 
 
 if __name__ == "__main__":
